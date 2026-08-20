@@ -2,11 +2,9 @@
 session_start();
 require 'conexao.php';
 
-// Recebe o dado do JavaScript
 $input = json_decode(file_get_contents('php://input'), true);
-$hash_enviado = trim($input['nfc_hash'] ?? ''); // trim remove espaços extras
+$hash_enviado = trim($input['nfc_hash'] ?? '');
 
-// Pega o ID da sessão temporária
 $usuario_id = $_SESSION['temp_usuario_id'] ?? null;
 
 if (!$usuario_id) {
@@ -14,22 +12,34 @@ if (!$usuario_id) {
     exit;
 }
 
-// Busca o hash cadastrado no banco para esse usuário
+// 1. Busca o hash cadastrado no banco
 $stmt = $pdo->prepare("SELECT nfc_hash FROM usuarios WHERE id = ?");
 $stmt->execute([$usuario_id]);
 $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
 
-// Compara o que veio do Arduino com o que está no banco
-// Nota: O trim() ajuda a evitar erros de espaços em branco
+// 2. Compara as informações
 if ($usuario && trim($usuario['nfc_hash']) == $hash_enviado) {
-    $_SESSION['usuario_id'] = $usuario_id;
-    unset($_SESSION['temp_usuario_id']);
-    echo json_encode(['sucesso' => true]);
+    
+    // --- NOVO: Insere no histórico ---
+    try {
+        $sqlHistorico = "INSERT INTO historico (usuario_id, acao) VALUES (?, ?)";
+        $stmtHist = $pdo->prepare($sqlHistorico);
+        $stmtHist->execute([$usuario_id, 'Login via NFC 2FA']);
+        
+        // Finaliza a sessão de autenticação
+        $_SESSION['usuario_id'] = $usuario_id;
+        unset($_SESSION['temp_usuario_id']);
+        
+        echo json_encode(['sucesso' => true]);
+        
+    } catch (PDOException $e) {
+        echo json_encode(['sucesso' => false, 'erro' => 'Erro ao salvar histórico: ' . $e->getMessage()]);
+    }
+
 } else {
-    // Isso vai te mostrar exatamente o que o PHP comparou
     echo json_encode([
         'sucesso' => false, 
-        'erro' => "Banco tem: [" . ($usuario['nfc_hash'] ?? 'VAZIO') . "] | Celular mandou: [$hash_enviado]"
+        'erro' => "Tag NFC incorreta ou não cadastrada para este usuário."
     ]);
 }
 ?>
