@@ -77,7 +77,8 @@ if (!isset($_SESSION['temp_usuario_id'])) {
             if (data.sucesso) {
                 window.location.href = 'painel.php';
             } else {
-                statusEl.textContent = "Chave NFC não autorizada!";
+                // Mostra o erro detalhado que veio do PHP
+                statusEl.textContent = data.erro;
                 statusEl.style.color = "red";
             }
         }

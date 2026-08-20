@@ -22,11 +22,14 @@ $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
 // Compara o que veio do Arduino com o que está no banco
 // Nota: O trim() ajuda a evitar erros de espaços em branco
 if ($usuario && trim($usuario['nfc_hash']) == $hash_enviado) {
-    // 2FA confirmado!
     $_SESSION['usuario_id'] = $usuario_id;
     unset($_SESSION['temp_usuario_id']);
     echo json_encode(['sucesso' => true]);
 } else {
-    echo json_encode(['sucesso' => false, 'erro' => 'Chave NFC não autorizada']);
+    // Isso vai te mostrar exatamente o que o PHP comparou
+    echo json_encode([
+        'sucesso' => false, 
+        'erro' => "Banco tem: [" . ($usuario['nfc_hash'] ?? 'VAZIO') . "] | Celular mandou: [$hash_enviado]"
+    ]);
 }
 ?>
